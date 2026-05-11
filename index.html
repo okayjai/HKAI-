@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HKAI 企業收錢機｜Invoice / Quotation / Receipt</title>
+  <meta name="description" content="HKAI 企業收錢機，支援 Quotation、Invoice、Receipt、草稿、品牌資料、付款資料及 PDF 輸出。" />
+  <style>
+    :root {
+      --navy: #111b4f;
+      --navy-2: #1a237e;
+      --orange: #ff6d00;
+      --orange-2: #f59e0b;
+      --ink: #172033;
+      --muted: #677083;
+      --line: #dde3ec;
+      --paper: #ffffff;
+      --bg: #eef2f7;
+      --soft: #f7f9fc;
+      --success: #0f766e;
+      --danger: #b42318;
+      --shadow: 0 20px 60px rgba(17, 27, 79, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, #eef2f7 0%, #f8fafc 48%, #fff7ed 100%);
+      color: var(--ink);
+      font-family: "Helvetica Neue", Helvetica, Arial, "Microsoft JhengHei", "PingFang HK", sans-serif;
+      line-height: 1.55;
+    }
+
+    button, input, textarea, select { font: inherit; }
+
+    button { cursor: pointer; }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(320px, 460px) minmax(620px, 1fr);
+      gap: 22px;
+      padding: 22px;
+    }
+
+    .panel, .preview-shell {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(221, 227, 236, 0.86);
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      border-radius: 8px;
+      overflow: hidden;
+      align-self: start;
+      position: sticky;
+      top: 18px;
+      max-height: calc(100vh - 36px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-head {
+      padding: 18px;
+      background: var(--navy);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .brand-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 2px solid var(--orange);
+      object-fit: cover;
+      background: #0f172a;
+    }
+
+    .panel-title h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.18;
+      letter-spacing: 0;
+    }
+
+    .panel-title p {
+      margin: 4px 0 0;
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 13px;
+    }
+
+    .panel-body {
+      overflow: auto;
+      padding: 16px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding: 12px 16px 16px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+    }
+
+    .btn {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 12px;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .btn:hover { border-color: var(--orange); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+    .btn.dark { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .btn.danger { color: var(--danger); }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #edf1f7;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px;
+      margin-bottom: 16px;
+    }
+
+    .segmented button {
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      min-height: 38px;
+      font-weight: 900;
+      color: var(--muted);
+    }
+
+    .segmented button.active {
+      background: #fff;
+      color: var(--navy);
+      box-shadow: 0 3px 10px rgba(17, 27, 79, 0.12);
+    }
+
+    .section {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .section h2 {
+      margin: 0;
+      padding: 11px 13px;
+      font-size: 15px;
+      color: var(--navy);
+      background: #f7f9fc;
+      border-left: 4px solid var(--orange);
+    }
+
+    .fields {
+      padding: 13px;
+      display: grid;
+      gap: 11px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 11px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 15px;
+      outline: none;
+    }
+
+    textarea { min-height: 74px; resize: vertical; }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px rgba(255, 109, 0, 0.13);
+    }
+
+    .line-item {
+      display: grid;
+      grid-template-columns: 1fr 78px 92px 36px;
+      gap: 8px;
+      align-items: end;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--soft);
+      margin-bottom: 8px;
+    }
+
+    .remove {
+      width: 36px;
+      height: 42px;
+      border: 1px solid #f2c9c5;
+      color: var(--danger);
+      background: #fff;
+      border-radius: 6px;
+      font-weight: 900;
+    }
+
+    .tiny-note {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
+
+    .batch-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .asset-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--soft);
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .asset-card span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .asset-card input {
+      padding: 8px;
+      font-size: 12px;
+      background: #fff;
+    }
+
+    .preview-shell {
+      border-radius: 8px;
+      min-width: 0;
+      padding: 18px;
+    }
+
+    .preview-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .preview-actions h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--navy);
+    }
+
+    .status {
+      color: var(--success);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .document {
+      width: min(100%, 900px);
+      min-height: 1160px;
+      margin: 0 auto;
+      background: var(--paper);
+      border: 1px solid #edf0f5;
+      box-shadow: 0 8px 35px rgba(15, 23, 42, 0.12);
+      position: relative;
+      overflow: hidden;
+      padding: 44px;
+    }
+
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 10px;
+      background: linear-gradient(90deg, var(--navy-2) 0%, var(--orange) 100%);
+    }
+
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 28px;
+      align-items: center;
+      padding: 12px 0 26px;
+      border-bottom: 2px solid #edf0f5;
+      margin-bottom: 28px;
+    }
+
+    .doc-logo {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .doc-logo img {
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      border: 3px solid var(--orange);
+      object-fit: cover;
+      background: #101827;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.15);
+    }
+
+    .doc-logo strong {
+      display: block;
+      color: var(--navy);
+      font-size: 20px;
+      line-height: 1.15;
+    }
+
+    .doc-logo span {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .company-info { text-align: right; }
+
+    .company-info h2 {
+      color: var(--navy);
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 950;
+    }
+
+    .company-info p {
+      margin: 2px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .doc-title-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 26px;
+    }
+
+    .doc-title {
+      margin: 0;
+      color: var(--navy);
+      font-size: 42px;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fed7aa;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .summary-card {
+      min-width: 220px;
+      border: 1px solid #dfe6f0;
+      border-radius: 8px;
+      overflow: hidden;
+      text-align: right;
+    }
+
+    .summary-card div {
+      padding: 9px 12px;
+      border-bottom: 1px solid #edf0f5;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .summary-card div:last-child { border-bottom: 0; }
+    .summary-card strong { color: var(--ink); }
+
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-bottom: 30px;
+    }
+
+    .detail-box h3, .payment-info h3, .terms h3 {
+      font-size: 16px;
+      color: var(--navy);
+      border-left: 4px solid var(--orange);
+      padding: 7px 10px;
+      margin: 0 0 12px;
+      background: #f8f9fa;
+      text-transform: uppercase;
+    }
+
+    .detail-box p {
+      margin: 6px 0;
+      padding-left: 14px;
+      font-size: 14px;
+    }
+
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 26px;
+    }
+
+    .items-table th {
+      background: var(--navy);
+      color: #fff;
+      text-align: left;
+      padding: 13px;
+      font-size: 13px;
+    }
+
+    .items-table th:nth-child(2),
+    .items-table th:nth-child(3),
+    .items-table th:nth-child(4) {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .items-table td {
+      padding: 13px;
+      border-bottom: 1px solid #edf0f5;
+      font-size: 14px;
+      vertical-align: top;
+    }
+
+    .items-table tr:nth-child(even) td { background: #fafafa; }
+
+    .totals {
+      margin-left: auto;
+      width: min(100%, 390px);
+      border-collapse: collapse;
+      margin-bottom: 28px;
+    }
+
+    .totals td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #edf0f5;
+      font-size: 14px;
+    }
+
+    .totals td:last-child { text-align: right; font-weight: 800; }
+
+    .totals .grand td {
+      font-size: 22px;
+      color: var(--navy);
+      font-weight: 950;
+      border-top: 3px solid var(--navy);
+      border-bottom: 0;
+      padding-top: 15px;
+    }
+
+    .payment-info {
+      background: #fffaf5;
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #ffe0b2;
+      border-left: 6px solid var(--orange);
+      margin-bottom: 24px;
+    }
+
+    .receipt-info {
+      background: #f0fdfa;
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #99f6e4;
+      border-left: 6px solid var(--success);
+      margin-bottom: 24px;
+    }
+
+    .receipt-info h3 {
+      font-size: 16px;
+      color: #0f766e;
+      border-left: 4px solid var(--success);
+      padding: 7px 10px;
+      margin: 0 0 12px;
+      background: rgba(255, 255, 255, 0.72);
+      text-transform: uppercase;
+    }
+
+    .payment-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px 18px;
+      font-size: 14px;
+    }
+
+    .payment-grid strong { color: #9a3412; }
+
+    #pBankInfo, #pFpsId, #pReceiptNote { white-space: pre-line; }
+
+    .hidden { display: none !important; }
+
+    .batch-documents {
+      width: min(100%, 900px);
+      margin: 24px auto 0;
+    }
+
+    .batch-documents .document {
+      margin-bottom: 24px;
+      page-break-after: always;
+    }
+
+    .batch-documents .document:last-child {
+      page-break-after: auto;
+    }
+
+    .terms {
+      margin-bottom: 28px;
+    }
+
+    .terms ul {
+      margin: 0;
+      padding-left: 22px;
+      color: #4b5563;
+      font-size: 13px;
+    }
+
+    .sign-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      align-items: end;
+      margin-top: 34px;
+    }
+
+    .sign-box {
+      min-height: 126px;
+      border-top: 1px solid #cfd7e3;
+      padding-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .sign-box img {
+      display: block;
+      max-width: 265px;
+      width: 100%;
+      height: 86px;
+      object-fit: contain;
+      object-position: left center;
+      margin: -18px 0 6px;
+      mix-blend-mode: multiply;
+    }
+
+    .signature-assets {
+      display: flex;
+      align-items: end;
+      gap: 10px;
+      min-height: 92px;
+      margin: -18px 0 6px;
+    }
+
+    .signature-assets img {
+      margin: 0;
+    }
+
+    .signature-assets .signature-img {
+      max-width: 210px;
+      flex: 1 1 180px;
+    }
+
+    .signature-assets .stamp-img {
+      width: 92px;
+      height: 92px;
+      flex: 0 0 92px;
+      object-fit: contain;
+      opacity: 0.9;
+    }
+
+    .doc-footer {
+      margin-top: 30px;
+      padding-top: 14px;
+      border-top: 1px solid #edf0f5;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .empty {
+      color: #9aa3b2;
+      font-style: italic;
+    }
+
+    @media (max-width: 1080px) {
+      .app { grid-template-columns: 1fr; padding-bottom: 130px; }
+      .panel { position: static; max-height: none; }
+      .document { min-height: auto; }
+      .toolbar {/* Lines 650-657 omitted */}
+    }
+
+    @media (max-width: 720px) {
+      .app { padding: 10px; gap: 12px; }
+      .panel-head { padding: 14px; }
+      .panel-body { padding: 12px; }
+      .toolbar { grid-template-columns: repeat(2, 1fr); padding: 10px; }
+      .grid-2, .details, .payment-grid, .sign-row { grid-template-columns: 1fr; }
+      .line-item { grid-template-columns: 1fr 1fr; }
+      .asset-grid { grid-template-columns: 1fr; }
+      .line-item label:first-child { grid-column: 1 / -1; }
+      .remove { width: 100%; }
+      .preview-shell { padding: 10px; }
+      .preview-actions { align-items: stretch; flex-direction: column; }
+      .document { padding: 28px 18px; }
+      .doc-header, .doc-title-row { flex-direction: column; align-items: stretch; }
+      .company-info { text-align: left; }
+      .doc-title { font-size: 34px; }
+      .summary-card { width: 100%; }
+      .items-table { font-size: 12px; }
+      .items-table th, .items-table td { padding: 9px 7px; }
+      .doc-logo img { width: 82px; height: 82px; }
+    }
+
+    @media print {
+      * {/* Lines 684-686 omitted */}
+      body { background: #fff; }
+      .panel, .preview-actions { display: none !important; }
+      .app { display: block; padding: 0; }
+      .preview-shell { padding: 0; border: 0; box-shadow: none; }
+      .document {/* Lines 692-699 omitted */}
+      .batch-documents { display: none !important; }
+      @page { size: A4; margin: 9mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <div class="panel-head">
+        /* Lines 709-714 omitted */
+      </div>
+
+      <div class="panel-body">
+2. 項目確認後需支付 50% 訂金，餘款於交付前繳付。
+3. 報價未包括第三方平台、廣告投放、伺服器、域名或額外 API 費用。
+4. 任何超出已列明範圍之功能，需另行報價及確認時間表。</textarea>
+            </label>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>公司及付款資料</h2>
+          <div class="fields">
+            <label>公司名稱
+              /* Lines 900-901 omitted */
+            </label>
+            <label>聯絡人
+              /* Lines 903-904 omitted */
+            </label>
+            <div class="grid-2">
+              /* Lines 906-912 omitted */
+            </div>
+            <label>地址
+              /* Lines 914-915 omitted */
+            </label>
+            <label>付款方式
+              /* Lines 917-918 omitted */
+            </label>
+            <div class="grid-2">
+              /* Lines 920-926 omitted */
+            </div>
+            <label>銀行資料
+              <textarea id="bankInfo">OCBC Bank 華僑銀行
+Bank code: 035
+Account Number: 802-833339-831</textarea>
+            </label>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="toolbar">
+        <button class="btn primary" id="downloadCurrentBtn" type="button">下載目前 PDF</button>
+        <button class="btn" id="printBtn" type="button">列印 / PDF</button>
+        <button class="btn" id="saveBtn" type="button">儲存草稿</button>
+        <button class="btn" id="loadBtn" type="button">載入草稿</button>
+        <button class="btn danger" id="resetBtn" type="button">重設範例</button>
+      </div>
+    </aside>
+
+    <main class="preview-shell">
+      <div class="preview-actions">
+        <div>
+          /* Lines 949-951 omitted */
+        </div>
+      </div>
+
+      <article class="document" id="document">
+        <div class="top-bar"></div>
+        <header class="doc-header">
+          /* Lines 957-971 omitted */
+        </header>
+
+        <section class="doc-title-row">
+          /* Lines 974-982 omitted */
+        </section>
+
+        <section class="details">
+          /* Lines 985-999 omitted */
+        </section>
+
+        <table class="items-table">
+          /* Lines 1002-1011 omitted */
+        </table>
+
+        <table class="totals">
+          /* Lines 1014-1022 omitted */
+        </table>
+
+        <section class="receipt-info receipt-only">
+          /* Lines 1025-1032 omitted */
+        </section>
+
+        <section class="payment-info">
+          /* Lines 1035-1042 omitted */
+        </section>
+
+        <section class="terms">
+          /* Lines 1045-1047 omitted */
+        </section>
+
+        <section class="sign-row">
+          /* Lines 1050-1063 omitted */
+        </section>
+
+        <footer class="doc-footer">
+          /* Lines 1066-1067 omitted */
+        </footer>
+      </article>
+    </main>
+  </div>
+
+  <script>
+    const logoPath = "file:///Users/elvislee/Desktop/HK%20AI%20Production/%E6%9C%83%E8%A8%88/logo.png";
+    const signPath = "file:///Users/elvislee/Desktop/HK%20AI%20Production/%E6%9C%83%E8%A8%88/sign.png";
+    const storageKey = "hkai-accounting-system-v1";
+    const brandStorageKey = "universal-accounting-brand-profile-v1";
+    const draftListStorageKey = "universal-accounting-drafts-v2";
+    const brandListStorageKey = "universal-accounting-brand-profiles-v2";
+    const sequenceStorageKey = "universal-accounting-doc-sequence-v1";
+    let docType = "quotation";
+    let brandAssets = {
+      logo: logoPath,
+      signature: signPath,
+      stamp: ""
+    };
+
+    const initialItems = [
+      { name: "網站 / Web App 策劃、UI/UX 及前端製作", qty: 1, price: 12000 },
+      { name: "後台內容管理及查詢表單整合", qty: 1, price: 6800 },
+      { name: "SEO 基礎設定、部署及上線支援", qty: 1, price: 3200 }
+    ];
+    let items = [...initialItems];
+
+    const $ = (id) => document.getElementById(id);
+    const fields = [
+      "draftName", "draftSelect", "draftVersionSelect", "brandProfileName", "brandProfileSelect", "brandVersionSelect", "currencyCode",
+      "docNo", "validDays", "issueDate", "dueDate", "projectName", "brandDisplayName", "brandTagline",
+      "quotationDocNo", "invoiceDocNo", "receiptDocNo",
+      "paidDate", "amountReceived", "paymentReference", "relatedInvoiceNo", "receiptNote",
+      "clientName", "contactPerson", "clientPhone", "clientEmail", "clientAddress",
+      "discount", "taxRate", "terms", "companyName", "companyContact", "companyPhone", "companyEmail", "companyAddress",
+      "paymentMethod", "accountName", "fpsId", "bankInfo"
+    ];
+
+    function money(value) {
+      const currency = text("currencyCode") || "HKD";
+      const zeroDecimal = ["JPY"].includes(currency);
+      return new Intl.NumberFormat("en-HK", {
+        /* Lines 1109-1111 omitted */
+        maximumFractionDigits: zeroDecimal ? 0 : 2
+      }).format(Number(value) || 0);
+    }
+
+    function text(id) {
+      return ($(id).value || "").trim();
+    }
+
+    function parseJson(value, fallback) {
+      try {
+        return JSON.parse(value);
+      } catch (error) {/* Lines 1123-1124 omitted */}
+    }
+
+    function saveToLocalStorage(key, data, successMessage) {
+      try {
+        /* Lines 1129-1130 omitted */
+        setStatus(successMessage);
+      } catch (error) {/* Lines 1132-1133 omitted */}
+    }
+
+    function getNamedRecords(key) {
+      const records = parseJson(localStorage.getItem(key) || "{}", {});
+      return records && typeof records === "object" && !Array.isArray(records) ? records : {};
+    }
+
+    function saveNamedRecord(key, name, data) {
+      const recordName = (name || "").trim();
+      if (!recordName) {/* Lines 1144-1146 omitted */}
+      const records = getNamedRecords(key);
+      const now = new Date().toISOString();
+      const version = {/* Lines 1158-1162 omitted */};
+      records[recordName] = {/* Lines 1164-1168 omitted */};
+      try {
+        /* Lines 1170-1171 omitted */
+        return true;
+      } catch (error) {/* Lines 1173-1175 omitted */}
+    }
+
+    function getNamedRecord(key, name) {
+      const records = getNamedRecords(key);
+      return records[name] ? records[name].data : null;
+    }
+
+    function getNamedRecordVersion(key, name, versionId) {
+      const records = getNamedRecords(key);
+      const record = records[name];
+      if (!record) return null;
+      if (!versionId) return record.data || null;
+      const versions = Array.isArray(record.versions) ? record.versions : [];
+      const version = versions.find((item) => item.id === versionId);
+      return version ? version.data : (record.data || null);
+    }
+
+    function formatVersionLabel(isoString) {
+      const date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return "未命名版本";
+      return date.toLocaleString("zh-HK", {
+        /* Lines 1197-1203 omitted */
+        hour12: false
+      });
+    }
+
+    function renderRecordSelect(selectId, key, emptyText) {
+      const select = $(selectId);
+      const currentValue = select.value;
+      const records = getNamedRecords(key);
+      const names = Object.keys(records).sort((a, b) => {
+        return String(records[b].updatedAt || "").localeCompare(String(records[a].updatedAt || ""));
+      });
+      select.innerHTML = names.length
+        /* Lines 1215-1216 omitted */
+        : `<option value="">${emptyText}</option>`;
+      if (names.includes(currentValue)) select.value = currentValue;
+    }
+
+    function refreshSavedLists() {/* Lines 1221-1225 omitted */}
+
+    function renderVersionSelect(selectId, key, name, emptyText) {/* Lines 1228-1240 omitted */}
+
+    function migrateLegacyDraft() {/* Lines 1243-1263 omitted */}
+
+    function formatDate(date) {/* Lines 1266-1270 omitted */}
+
+    function compactDate(dateString) {/* Lines 1273-1274 omitted */}
+
+    function addDays(dateString, days) {/* Lines 1277-1280 omitted */}
+
+    function nextDocNoFor(type, dateString) {/* Lines 1283-1291 omitted */}
+
+    function nextDocNo() {/* Lines 1294-1295 omitted */}
+
+    function batchNumberField(type) {/* Lines 1298-1303 omitted */}
+
+    function generateBatchNumbers() {/* Lines 1306-1313 omitted */}
+
+    function ensureBatchNumbers() {/* Lines 1316-1324 omitted */}
+
+    function syncActiveDocNoFromBatch() {/* Lines 1327-1329 omitted */}
+
+    function refreshDatesAndNumber() {/* Lines 1332-1337 omitted */}
+
+    function renderItemEditor() {/* Lines 1340-1373 omitted */}
+
+    function calculateTotals() {/* Lines 1376-1382 omitted */}
+
+    function renderPreview() {/* Lines 1385-1474 omitted */}
+
+    function escapeHtml(value) {
+
+    function escapeXml(value) {
+
+    function collectData() {/* Lines 1495-1498 omitted */}
+
+    function applyData(data) {/* Lines 1501-1509 omitted */}
+
+    function getPrintableDocumentFor(type) {/* Lines 1512-1534 omitted */}
+
+    function renderBatchDocuments() {/* Lines 1537-1541 omitted */}
+
+    function printBatchDocuments() {/* Lines 1544-1547 omitted */}
+
+    function sanitizeFilePart(value) {
+
+    function base64ToBytes(base64) {/* Lines 1558-1562 omitted */}
+
+    function bytesToBinaryString(bytes) {/* Lines 1565-1571 omitted */}
+
+    function makePagedImagePdf(pages) {/* Lines 1574-1606 omitted */}
+
+    function canvasToPagedPdf(canvas) {/* Lines 1609-1627 omitted */}
+
+    function waitForImages(container) {/* Lines 1630-1638 omitted */}
+
+    function placeholderImage(label, width = 320, height = 180) {/* Lines 1641-1648 omitted */}
+
+    function prepareImagesForPdf(container) {/* Lines 1651-1663 omitted */}
+
+    async function documentToPdfBlob(documentHtml) {/* Lines 1666-1715 omitted */}
+
+    function wrapSvgText(value, maxChars = 34) {/* Lines 1718-1730 omitted */}
+
+    async function svgToPdfBlob(svg, width = 900, height = 1160) {/* Lines 1733-1753 omitted */}
+
+    async function makeSimplePdfBlob(type) {/* Lines 1756-1981 omitted */}
+
+    function downloadBlob(blob, filename) {/* Lines 1984-1992 omitted */}
+
+    async function downloadDocumentPdf(type) {/* Lines 1995-2000 omitted */}
+
+    async function downloadBatchPdfs() {/* Lines 2003-2016 omitted */}
+
+    function setStatus(message) {/* Lines 2019-2024 omitted */}
+
+    function collectBrandProfile() {/* Lines 2027-2043 omitted */}
+
+    function applyBrandProfile(profile) {/* Lines 2046-2055 omitted */}
+
+    function handleImageUpload(inputId, assetKey) {/* Lines 2058-2081 omitted */}
+
+    function resizeImage(dataUrl, maxSize, sourceType) {/* Lines 2084-2106 omitted */}
+
+    fields.forEach((id) => {
+    });
+
+    $("issueDate").addEventListener("change", () => {
+      /* Lines 2115-2116 omitted */
+      renderPreview();
+    });
+
+    $("validDays").addEventListener("change", () => {
+      /* Lines 2120-2121 omitted */
+      renderPreview();
+    });
+
+    $("draftSelect").addEventListener("change", () => {
+    });
+
+    $("brandProfileSelect").addEventListener("change", () => {
+    });
+
+    handleImageUpload("logoUpload", "signature");
+    handleImageUpload("signatureUpload", "signature");
+    handleImageUpload("stampUpload", "stamp");
+
+    $("quotationTab").addEventListener("click", () => {
+      /* Lines 2143-2145 omitted */
+      renderPreview();
+    });
+
+    $("invoiceTab").addEventListener("click", () => {
+      /* Lines 2149-2153 omitted */
+      renderPreview();
+    });
+
+    $("receiptTab").addEventListener("click", () => {
+      /* Lines 2157-2165 omitted */
+      renderPreview();
+    });
+
+    $("autoDocBtn").addEventListener("click", () => {
+      /* Lines 2169-2173 omitted */
+      renderPreview();
+    });
+
+    $("newDocBtn").addEventListener("click", () => {
+      /* Lines 2177-2192 omitted */
+      renderPreview();
+    });
+
+    ["quotationDocNo", "invoiceDocNo", "receiptDocNo"].forEach((id) => {/* Lines 2196-2200 omitted */});
+    });
+
+    $("addItem").addEventListener("click", () => {
+      /* Lines 2204-2206 omitted */
+      renderPreview();
+    });
+
+    function outputCurrentPreviewPdf() {/* Lines 2210-2212 omitted */}
+
+    $("printBtn").addEventListener("click", () => {
+      outputCurrentPreviewPdf();
+    });
+
+    $("downloadCurrentBtn").addEventListener("click", () => {
+      /* Lines 2219-2220 omitted */
+      outputCurrentPreviewPdf();
+    });
+
+    window.addEventListener("afterprint", () => {
+      document.body.classList.remove("batch-printing");
+    });
+
+    $("saveBtn").addEventListener("click", () => {
+    });
+
+    $("loadBtn").addEventListener("click", () => {
+      /* Lines 2240-2263 omitted */
+      setStatus("已載入草稿。");
+    });
+
+    $("saveBrandBtn").addEventListener("click", () => {
+    });
+
+    $("loadBrandBtn").addEventListener("click", () => {
+      /* Lines 2279-2302 omitted */
+      setStatus("已載入品牌資料。");
+    });
+
+    $("resetBtn").addEventListener("click", () => {
+      /* Lines 2306-2308 omitted */
+      location.reload();
+    });
+
+    const savedBrand = localStorage.getItem(brandStorageKey);
+    if (savedBrand) applyBrandProfile(parseJson(savedBrand, null));
+    migrateLegacyDraft();
+    refreshSavedLists();
+    renderItemEditor();
+    renderPreview();
+  </script>
+</body>
+</html>
